@@ -72,6 +72,7 @@ os.makedirs(STATIC_PATH, exist_ok=True)
 app = Flask(__name__, static_folder=STATIC_PATH, static_url_path="")
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-change-me")
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode="eventlet")
+app.logger.info("SQLite database path: %s", db.DB_PATH)
 
 # A model swap must be atomic: an active video call may be predicting while an
 # administrator starts a new training run.

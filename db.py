@@ -18,8 +18,16 @@ except Exception:
 
 BASE_PATH = os.path.dirname(os.path.abspath(__file__))
 DATASET_PATH = os.path.join(BASE_PATH, "datasets")
-DB_PATH = os.environ.get("DB_PATH", os.path.join(DATASET_PATH, "isl_data.db"))
+LEGACY_DB_PATH = os.path.join(DATASET_PATH, "isl_data.db")
+DB_PATH = os.environ.get("DB_PATH", LEGACY_DB_PATH)
 os.makedirs(os.path.dirname(os.path.abspath(DB_PATH)), exist_ok=True)
+
+# Preserve an existing local SQLite database when switching the app to a
+# persistent mount. This can only migrate the legacy file if the host still
+# has it available on the first startup using DB_PATH.
+if os.path.abspath(DB_PATH) != os.path.abspath(LEGACY_DB_PATH) and not os.path.exists(DB_PATH) and os.path.isfile(LEGACY_DB_PATH):
+    with sqlite3.connect(LEGACY_DB_PATH) as legacy_conn, sqlite3.connect(DB_PATH) as persistent_conn:
+        legacy_conn.backup(persistent_conn)
 
 os.makedirs(DATASET_PATH, exist_ok=True)
 
