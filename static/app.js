@@ -768,12 +768,16 @@ function createPeerConnection(sid, username, initiator = false) {
   }
 
   pc.onicecandidate = (e) => {
+    if (peerConnections[sid] !== pc) return;
     if (e.candidate) {
       socket.emit('ice-candidate', { to: sid, room_id: roomId, candidate: e.candidate });
     }
   };
 
   pc.onconnectionstatechange = () => {
+    // A closed connection can dispatch a delayed state event after the same
+    // participant has already rejoined with a new RTCPeerConnection.
+    if (peerConnections[sid] !== pc) return;
     const state = pc.connectionState;
     if (state === 'connected') {
       clearTimeout(peerConnectTimers[sid]);
@@ -805,6 +809,7 @@ function createPeerConnection(sid, username, initiator = false) {
   };
 
   pc.ontrack = (e) => {
+    if (peerConnections[sid] !== pc) return;
     let video = remoteScreenExpected[sid] && e.track.kind === 'video'
       ? createRemoteScreenElement(sid)
       : document.getElementById(`remoteVideo-${sid}`);
@@ -860,6 +865,10 @@ function createPeerConnection(sid, username, initiator = false) {
     } catch (e) { console.warn('createDataChannel failed', e); }
   } else {
     pc.ondatachannel = (ev) => {
+      if (peerConnections[sid] !== pc) {
+        ev.channel.close();
+        return;
+      }
       const dc = ev.channel;
       setupDataChannel(sid, dc);
       dataChannels[sid] = dc;
