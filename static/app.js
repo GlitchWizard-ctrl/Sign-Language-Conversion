@@ -81,8 +81,6 @@ const screenShareBtn = document.getElementById('screenShareBtn');
 const chatToggleBtn = document.getElementById('chatToggleBtn');
 const meetingChat = document.getElementById('meetingChat');
 const chatCloseBtn = document.getElementById('chatCloseBtn');
-const chatForm = document.getElementById('chatForm');
-const chatInput = document.getElementById('chatInput');
 const chatMessages = document.getElementById('chatMessages');
 const converterSwitch = document.getElementById('converterSwitch');
 const converterLabel = document.getElementById('converterLabel');
@@ -372,6 +370,8 @@ function cleanupCall() {
   const capEl = document.getElementById('captionHistory');
   if (capEl) capEl.innerHTML = '';
   lastCaptionAuthor = null;
+  lastCaptionText = null;
+  lastCaptionTime = 0;
   localVideo.srcObject = null;
   isCameraOn = false;
   isMicOn = false;
@@ -519,14 +519,16 @@ screenShareBtn?.addEventListener('click', toggleScreenShare);
 function toggleChat(open) {
   if (!meetingChat) return;
   meetingChat.hidden = typeof open === 'boolean' ? !open : !meetingChat.hidden;
-  if (!meetingChat.hidden) chatInput?.focus();
 }
 
-function appendChatMessage(username, message, own = false) {
+function appendTranscriptionLine(username, message) {
   if (!chatMessages) return;
+  chatMessages.querySelector('.transcription-empty')?.remove();
   const item = document.createElement('div');
-  item.className = `chat-message${own ? ' own-message' : ''}`;
-  const author = document.createElement('strong'); author.textContent = own ? 'You' : username;
+  item.className = 'caption-entry';
+  const author = document.createElement('strong');
+  author.className = 'who';
+  author.textContent = username || 'Participant';
   const text = document.createElement('span'); text.textContent = message;
   item.append(author, text); chatMessages.appendChild(item);
   chatMessages.scrollTop = chatMessages.scrollHeight;
@@ -534,13 +536,6 @@ function appendChatMessage(username, message, own = false) {
 
 chatToggleBtn?.addEventListener('click', () => toggleChat());
 chatCloseBtn?.addEventListener('click', () => toggleChat(false));
-chatForm?.addEventListener('submit', event => {
-  event.preventDefault();
-  const message = chatInput?.value.trim();
-  if (!message || !roomId) return;
-  socket.emit('meeting-chat', { room_id: roomId, message });
-  chatInput.value = '';
-});
 
 function updateRemoteGrid() {
   const container = document.getElementById('remotesContainer');
@@ -588,17 +583,37 @@ function createRemoteVideoElement(sid, username) {
 }
 
 function createRemoteScreenElement(sid) {
-  const card = document.getElementById(`remote-${sid}`);
-  if (!card) return null;
+  let card = document.getElementById(`remoteScreenTile-${sid}`);
+  if (!card) {
+    card = document.createElement('div');
+    card.className = 'remote-card remote-screen-card';
+    card.id = `remoteScreenTile-${sid}`;
+    card.dataset.sid = sid;
+    card.dataset.username = peerUsernames[sid] || sid;
+    const placeholder = document.createElement('div');
+    placeholder.className = 'remote-video-placeholder';
+    placeholder.textContent = 'Loading shared screen…';
+    card.appendChild(placeholder);
+    remotesContainer.appendChild(card);
+  }
   let video = document.getElementById(`remoteScreen-${sid}`);
   if (video) return video;
   video = document.createElement('video');
-  video.id = `remoteScreen-${sid}`; video.className = 'remote-screen';
+  video.id = `remoteScreen-${sid}`;
+  video.className = 'remote-screen';
   video.autoplay = true; video.playsinline = true;
   card.appendChild(video);
-  const label = document.createElement('span'); label.className = 'screen-share-label'; label.textContent = 'Sharing screen';
+  const label = document.createElement('span');
+  label.className = 'screen-share-label';
+  label.textContent = `${peerUsernames[sid] || 'Participant'} · sharing screen`;
   card.appendChild(label);
+  updateRemoteGrid();
   return video;
+}
+
+function removeRemoteScreen(sid) {
+  document.getElementById(`remoteScreenTile-${sid}`)?.remove();
+  updateRemoteGrid();
 }
 
 function removeRemoteVideo(sid) {
@@ -616,6 +631,7 @@ function removeRemoteVideo(sid) {
   const el = document.getElementById(`remote-${sid}`);
   const username = el?.dataset.username;
   if (el) el.remove();
+  removeRemoteScreen(sid);
   if (username) updateDuplicatePeerLabels(username);
   updateRemoteGrid();
   updateRemotePlaceholder();
@@ -798,24 +814,39 @@ function createPeerConnection(sid, username, initiator = false) {
     }
     try {
       console.log('[client] ontrack for', sid, 'streams:', e.streams && e.streams.length);
-      video.srcObject = e.streams[0];
+      const videoCard = document.getElementById(`remote-${sid}`)
+        || document.getElementById(`remoteScreenTile-${sid}`);
       if (e.track.kind === 'video') {
-        const waiting = document.getElementById(`remote-${sid}`)?.querySelector('.remote-video-placeholder');
+        const waiting = videoCard?.querySelector('.remote-video-placeholder');
+        const hideWaiting = () => { if (waiting) waiting.hidden = true; };
+        video.addEventListener('playing', hideWaiting, { once: true });
+        video.addEventListener('loadeddata', hideWaiting, { once: true });
+        if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) hideWaiting();
         const showUnavailable = () => {
           if (waiting) {
             waiting.textContent = 'Video unavailable';
             waiting.hidden = false;
           }
         };
-        video.addEventListener('playing', () => { if (waiting) waiting.hidden = true; }, { once: true });
+        const showWaiting = () => {
+          if (waiting) {
+            waiting.textContent = 'Waiting for video…';
+            waiting.hidden = false;
+          }
+        };
         e.track.addEventListener('ended', showUnavailable, { once: true });
-        e.track.addEventListener('mute', showUnavailable, { once: true });
+        e.track.addEventListener('mute', showWaiting);
+        e.track.addEventListener('unmute', hideWaiting);
       }
+      video.srcObject = e.streams[0];
       video.play().catch(() => {
-        const waiting = document.getElementById(`remote-${sid}`)?.querySelector('.remote-video-placeholder');
+        const waiting = videoCard?.querySelector('.remote-video-placeholder');
         if (waiting) {
-          waiting.textContent = 'Waiting for video…';
-          waiting.hidden = false;
+          if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) waiting.hidden = true;
+          else {
+            waiting.textContent = 'Waiting for video…';
+            waiting.hidden = false;
+          }
         }
       });
     } catch (err) { console.error('set remote stream', err); }
@@ -965,13 +996,7 @@ socket.on('peer-joined', data => {
 socket.on('screen-share-changed', data => {
   if (!roomId || data.room_id !== roomId || !data.sid) return;
   remoteScreenExpected[data.sid] = !!data.enabled;
-  if (!data.enabled) document.getElementById(`remoteScreen-${data.sid}`)?.parentElement?.querySelector('.screen-share-label')?.remove();
-  if (!data.enabled) document.getElementById(`remoteScreen-${data.sid}`)?.remove();
-});
-
-socket.on('meeting-chat', data => {
-  if (!roomId || data.room_id !== roomId || !data.message) return;
-  appendChatMessage(data.username || 'Participant', data.message, data.sid === socket.id);
+  if (!data.enabled) removeRemoteScreen(data.sid);
 });
 
 socket.on('room-error', data => {
@@ -1077,8 +1102,15 @@ socket.on('caption-history', data => {
   const capEl = document.getElementById('captionHistory');
   if (!capEl || !data || !data.captions) return;
   capEl.innerHTML = '';
+  chatMessages?.replaceChildren();
+  if (data.captions.length === 0 && chatMessages) {
+    const empty = document.createElement('div');
+    empty.className = 'transcription-empty';
+    empty.textContent = 'Sign conversions will appear here.';
+    chatMessages.appendChild(empty);
+  }
   for (const c of data.captions) {
-    appendCaption(c.username, c.text, c.confidence, c.created_at);
+    appendCaption(c.username, c.text, c.confidence, c.created_at, false);
   }
 });
 
@@ -1087,53 +1119,34 @@ socket.on('sign-caption', data => {
   appendCaption(data.username, data.text, data.confidence, null);
 });
 
-function appendCaption(username, text, confidence, created_at) {
+function appendCaption(username, text, confidence, created_at, dedupe = true) {
   if (confidence != null && Number(confidence) < 50) return;
   const capEl = document.getElementById('captionHistory');
-  if (!capEl) return;
-  // Render captions as a continuous inline stream.
-  const remoteCount = (document.getElementById('remotesContainer')?.querySelectorAll('.remote-peer') || []).length;
-  const onlyLocal = remoteCount === 0;
-  let stream = document.getElementById('captionStream');
-  if (!stream) {
-    stream = document.createElement('div');
-    stream.id = 'captionStream';
-    stream.className = 'caption-stream';
-    capEl.innerHTML = '';
-    capEl.appendChild(stream);
-    lastCaptionAuthor = null;
-  }
-
-  const safeText = text || '';
+  const safeText = String(text || '').trim();
+  if (!safeText) return;
   const now = Date.now();
   // avoid repeating identical caption from same user within short window
-  if (safeText && lastCaptionText === safeText && lastCaptionAuthor === username && (now - lastCaptionTime) < 3000) {
+  if (dedupe && safeText && lastCaptionText === safeText && lastCaptionAuthor === username && (now - lastCaptionTime) < 3000) {
     return;
   }
-  if (onlyLocal) {
-    const span = document.createElement('span'); span.className = 'caption-word'; span.textContent = (stream.childElementCount ? ' ' : '') + safeText;
-    stream.appendChild(span);
-    lastCaptionText = safeText;
-    lastCaptionTime = now;
-  } else {
-    const user = username || 'unknown';
-    if (lastCaptionAuthor !== user) {
-      // new speaker
-      const sep = document.createElement('span'); sep.className = 'caption-sep'; sep.textContent = '\u00a0';
-      const label = document.createElement('span'); label.className = 'caption-who'; label.textContent = user + ':';
-      const word = document.createElement('span'); word.className = 'caption-word'; word.textContent = ' ' + safeText;
-      stream.appendChild(sep);
-      stream.appendChild(label);
-      stream.appendChild(word);
-      lastCaptionAuthor = user;
-    } else {
-      const word = document.createElement('span'); word.className = 'caption-word'; word.textContent = ' ' + safeText;
-      stream.appendChild(word);
-    }
-      lastCaptionText = safeText;
-      lastCaptionTime = now;
+  const user = username || 'Participant';
+  appendTranscriptionLine(user, safeText);
+  if (capEl) {
+    const item = document.createElement('div');
+    item.className = 'caption-entry';
+    const author = document.createElement('strong');
+    author.className = 'who';
+    author.textContent = user;
+    const sign = document.createElement('span');
+    sign.className = 'what';
+    sign.textContent = safeText;
+    item.append(author, sign);
+    capEl.appendChild(item);
+    capEl.scrollTop = capEl.scrollHeight;
   }
-  capEl.scrollTop = capEl.scrollHeight;
+  lastCaptionAuthor = username;
+  lastCaptionText = safeText;
+  lastCaptionTime = now;
 }
 
 const hands = new Hands({ locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });

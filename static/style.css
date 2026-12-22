@@ -1101,6 +1101,10 @@ body.in-fullscreen #localCameraCard {
 .chat-message strong { font-size: 12px; color: #a5b4fc; }
 .chat-message span { overflow-wrap: anywhere; }
 .own-message { align-self: flex-end; background: rgba(99,102,241,.25); }
+.transcription-messages .caption-entry { justify-content: flex-start; align-items: baseline; flex-wrap: wrap; max-width: 100%; }
+.transcription-messages .what,
+.transcription-messages .caption-entry > span { overflow-wrap: anywhere; }
+.transcription-empty { padding: 10px 12px; color: var(--text-muted); }
 .chat-form { display: flex; gap: 10px; margin-top: 14px; }
 .chat-form .text-input { flex: 1; }
 

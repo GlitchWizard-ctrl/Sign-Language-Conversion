@@ -103,7 +103,7 @@
                                 <button id="overlayToggleCamLocal" class="overlay-btn" title="Toggle camera"><i class="fa-solid fa-video"></i></button>
                                 <button id="overlayToggleMicLocal" class="overlay-btn" title="Toggle microphone"><i class="fa-solid fa-microphone"></i></button>
                                 <button id="screenShareBtn" class="overlay-btn" title="Share your screen"><i class="fa-solid fa-display"></i></button>
-                                <button id="chatToggleBtn" class="overlay-btn" title="Open meeting chat"><i class="fa-solid fa-comment-dots"></i></button>
+                                <button id="chatToggleBtn" class="overlay-btn" title="Open live transcription" aria-label="Open live transcription"><i class="fa-solid fa-closed-captioning"></i></button>
                                 <button id="overlayInterpreterBtnLocal" class="overlay-btn" title="Toggle converter"><i class="fa-solid fa-wave-square"></i></button>
                                 <button id="overlayFullscreenBtnLocal" class="overlay-btn" title="Fullscreen"><i class="fa-solid fa-expand"></i></button>
                                 <button id="overlayEndCallBtnLocal" class="overlay-btn danger" title="Leave call"><i class="fa-solid fa-phone-slash"></i></button>
@@ -119,15 +119,13 @@
 
             <section class="glass-panel meeting-chat" id="meetingChat" hidden>
                 <div class="panel-header panel-header-flex">
-                    <div><h3>Meeting chat</h3><p>Messages are visible only to people in this room.</p></div>
-                    <button id="chatCloseBtn" class="icon-text-btn" title="Close chat"><i class="fa-solid fa-xmark"></i></button>
+                    <div><h3>Live transcription</h3><p>Each detected sign appears on its own line.</p></div>
+                    <button id="chatCloseBtn" class="icon-text-btn" title="Close live transcription"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 <div class="panel-body">
-                    <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
-                    <form id="chatForm" class="chat-form">
-                        <input id="chatInput" class="text-input" maxlength="500" autocomplete="off" placeholder="Send a message to everyone" />
-                        <button class="btn-primary" type="submit"><i class="fa-solid fa-paper-plane"></i> Send</button>
-                    </form>
+                    <div id="chatMessages" class="chat-messages transcription-messages" aria-live="polite">
+                        <div class="transcription-empty">Sign conversions will appear here.</div>
+                    </div>
                 </div>
             </section>
 
