@@ -1279,3 +1279,62 @@ body.in-fullscreen #localCameraCard {
     .remotes-container { gap: 8px; padding: 8px; height: min(70vh, 760px); min-height: 320px; }
     .remote-fullscreen-btn { right: 16px; bottom: 16px; }
 }
+
+/* Phone layout: keep controls tappable and participant tiles readable. */
+@media (max-width: 600px) {
+    .app-header {
+        align-items: flex-start;
+        gap: 12px;
+        padding: 14px 16px;
+        flex-wrap: wrap;
+    }
+    .dashboard-content {
+        padding: 16px 12px 24px;
+        gap: 16px;
+    }
+    .panel-body { padding: 16px; }
+    .summary-block { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .remotes-container {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-auto-rows: auto;
+        height: auto;
+        min-height: 0;
+        padding: 0;
+        gap: 10px;
+        overflow: visible;
+    }
+    .remotes-container > .remote-card,
+    .remotes-container.single-participant > #localParticipantTile {
+        width: 100%;
+        height: auto;
+        min-height: 0;
+        aspect-ratio: 4 / 3;
+    }
+    .local-overlay-controls {
+        left: 8px;
+        right: 8px !important;
+        bottom: 8px !important;
+        justify-content: center;
+        gap: 5px !important;
+        flex-wrap: wrap;
+    }
+    .local-overlay-controls .overlay-btn {
+        width: 38px;
+        height: 38px;
+        min-width: 38px;
+        padding: 0;
+    }
+    .local-video-name { bottom: 54px; left: 8px; font-size: 12px; }
+    .remote-meta { max-width: calc(100% - 16px); font-size: 12px; }
+    .chat-form { flex-wrap: wrap; }
+    .chat-form .text-input { min-width: 0; }
+    .chat-form .btn-primary { min-height: 44px; }
+    .stats-grid-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 380px) {
+    .app-header { padding-inline: 12px; }
+    .dashboard-content { padding-inline: 8px; }
+    .local-overlay-controls .overlay-btn { width: 34px; height: 34px; min-width: 34px; }
+    .local-video-name { bottom: 48px; }
+}

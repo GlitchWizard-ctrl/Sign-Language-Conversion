@@ -18,7 +18,8 @@ except Exception:
 
 BASE_PATH = os.path.dirname(os.path.abspath(__file__))
 DATASET_PATH = os.path.join(BASE_PATH, "datasets")
-DB_PATH = os.path.join(DATASET_PATH, "isl_data.db")
+DB_PATH = os.environ.get("DB_PATH", os.path.join(DATASET_PATH, "isl_data.db"))
+os.makedirs(os.path.dirname(os.path.abspath(DB_PATH)), exist_ok=True)
 
 os.makedirs(DATASET_PATH, exist_ok=True)
 

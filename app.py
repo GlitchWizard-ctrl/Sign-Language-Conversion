@@ -843,6 +843,20 @@ def on_disconnect():
     print(f"[socket] disconnected: {username} ({sid})")
 
 
+def replace_duplicate_room_sockets(room_id, username, current_sid):
+    """Keep a signed-in account to one active socket in a meeting room."""
+    members = room_members.get(room_id, {})
+    for old_sid, old_username in list(members.items()):
+        if old_sid == current_sid or old_username != username:
+            continue
+        leave_room(room_id, sid=old_sid)
+        del members[old_sid]
+        room_screen_sharers.get(room_id, set()).discard(old_sid)
+        emit("peer-left", {"sid": old_sid, "username": old_username, "room_id": room_id}, room=room_id)
+        if room_owners.get(room_id) == old_sid:
+            room_owners[room_id] = current_sid
+
+
 @socketio.on("join-call")
 def on_join_call(data):
     room_id = data.get("room")
@@ -857,6 +871,7 @@ def on_join_call(data):
     else:
         db.add_participant(room_id, username)
 
+    replace_duplicate_room_sockets(room_id, username, request.sid)
     existing_peers = [{"sid": sid, "username": u} for sid, u in room_members[room_id].items() if sid != request.sid]
 
     join_room(room_id)
@@ -886,18 +901,7 @@ def on_join_room(data):
     else:
         db.add_participant(room_id, username)
 
-    # A reconnect or a second join from the same signed-in browser can leave
-    # an old socket in the roster. Keep one media connection per account in a
-    # room so it cannot appear as multiple participant tiles.
-    for old_sid, old_username in list(room_members[room_id].items()):
-        if old_sid != request.sid and old_username == username:
-            leave_room(room_id, sid=old_sid)
-            del room_members[room_id][old_sid]
-            room_screen_sharers.get(room_id, set()).discard(old_sid)
-            emit('peer-left', {'sid': old_sid, 'username': old_username, 'room_id': room_id}, room=room_id)
-            if room_owners.get(room_id) == old_sid:
-                room_owners[room_id] = request.sid
-
+    replace_duplicate_room_sockets(room_id, username, request.sid)
     existing_peers = [{"sid": sid, "username": u} for sid, u in room_members[room_id].items() if sid != request.sid]
 
     join_room(room_id)

@@ -554,12 +554,22 @@ function updateRemoteGrid() {
 }
 
 function createRemoteVideoElement(sid, username) {
+  const existingCard = document.getElementById(`remote-${sid}`);
+  if (existingCard) {
+    const existingVideo = existingCard.querySelector('video:not(.remote-screen)');
+    if (existingVideo) {
+      existingVideo.id = `remoteVideo-${sid}`;
+      return existingVideo;
+    }
+  }
+
   const card = document.createElement('div');
   card.className = 'remote-card remote-peer';
   card.id = `remote-${sid}`;
   card.setAttribute('data-sid', sid);
   card.dataset.username = username || sid;
   const video = document.createElement('video');
+  video.id = `remoteVideo-${sid}`;
   video.autoplay = true;
   video.playsinline = true;
   card.appendChild(video);
