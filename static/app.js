@@ -81,7 +81,10 @@ const screenShareBtn = document.getElementById('screenShareBtn');
 const chatToggleBtn = document.getElementById('chatToggleBtn');
 const meetingChat = document.getElementById('meetingChat');
 const chatCloseBtn = document.getElementById('chatCloseBtn');
+const chatForm = document.getElementById('chatForm');
+const chatInput = document.getElementById('chatInput');
 const chatMessages = document.getElementById('chatMessages');
+const meetingWorkspace = document.getElementById('meetingWorkspace');
 const converterSwitch = document.getElementById('converterSwitch');
 const converterLabel = document.getElementById('converterLabel');
 // audio (text-to-speech) toggle — optional, only wired up if present in HTML
@@ -380,6 +383,7 @@ function cleanupCall() {
   activeRoomLabel.textContent = 'None';
   roomId = null;
   if (meetingChat) meetingChat.hidden = true;
+  meetingWorkspace?.classList.remove('chat-open');
   if (chatMessages) chatMessages.replaceChildren();
   // stop any in-progress speech when the call ends
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -442,7 +446,7 @@ if (overlayInterpreterBtnLocal) overlayInterpreterBtnLocal.addEventListener('cli
 });
 if (overlayFullscreenBtnLocal) overlayFullscreenBtnLocal.addEventListener('click', () => {
   try {
-    const stage = document.getElementById('meetingStage') || document.querySelector('.app-container') || document.body;
+    const stage = meetingWorkspace || document.getElementById('meetingStage') || document.querySelector('.app-container') || document.body;
     if (!document.fullscreenElement) stage.requestFullscreen?.();
     else document.exitFullscreen?.();
   } catch (e) { console.error('Fullscreen error', e); }
@@ -457,7 +461,7 @@ if (overlayInterpreterBtn) overlayInterpreterBtn.addEventListener('click', () =>
 
 if (overlayFullscreenBtn) overlayFullscreenBtn.addEventListener('click', () => {
   try {
-    const stage = document.getElementById('meetingStage') || document.querySelector('.app-container') || document.body;
+    const stage = meetingWorkspace || document.getElementById('meetingStage') || document.querySelector('.app-container') || document.body;
     if (!document.fullscreenElement) stage.requestFullscreen?.();
     else document.exitFullscreen?.();
   } catch (e) { console.error('Fullscreen error', e); }
@@ -466,6 +470,7 @@ if (overlayFullscreenBtn) overlayFullscreenBtn.addEventListener('click', () => {
 document.addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement) document.body.classList.add('in-fullscreen');
   else document.body.classList.remove('in-fullscreen');
+  meetingWorkspace?.classList.toggle('chat-open', !!meetingChat && !meetingChat.hidden);
   updateRemoteGrid();
 });
 
@@ -519,16 +524,15 @@ screenShareBtn?.addEventListener('click', toggleScreenShare);
 function toggleChat(open) {
   if (!meetingChat) return;
   meetingChat.hidden = typeof open === 'boolean' ? !open : !meetingChat.hidden;
+  meetingWorkspace?.classList.toggle('chat-open', !meetingChat.hidden);
+  if (!meetingChat.hidden) chatInput?.focus();
 }
 
-function appendTranscriptionLine(username, message) {
+function appendChatMessage(username, message, own = false) {
   if (!chatMessages) return;
-  chatMessages.querySelector('.transcription-empty')?.remove();
   const item = document.createElement('div');
-  item.className = 'caption-entry';
-  const author = document.createElement('strong');
-  author.className = 'who';
-  author.textContent = username || 'Participant';
+  item.className = `chat-message${own ? ' own-message' : ''}`;
+  const author = document.createElement('strong'); author.textContent = own ? 'You' : username;
   const text = document.createElement('span'); text.textContent = message;
   item.append(author, text); chatMessages.appendChild(item);
   chatMessages.scrollTop = chatMessages.scrollHeight;
@@ -536,6 +540,13 @@ function appendTranscriptionLine(username, message) {
 
 chatToggleBtn?.addEventListener('click', () => toggleChat());
 chatCloseBtn?.addEventListener('click', () => toggleChat(false));
+chatForm?.addEventListener('submit', event => {
+  event.preventDefault();
+  const message = chatInput?.value.trim();
+  if (!message || !roomId) return;
+  socket.emit('meeting-chat', { room_id: roomId, message });
+  chatInput.value = '';
+});
 
 function updateRemoteGrid() {
   const container = document.getElementById('remotesContainer');
@@ -1008,6 +1019,11 @@ socket.on('screen-share-changed', data => {
   if (!data.enabled) removeRemoteScreen(data.sid);
 });
 
+socket.on('meeting-chat', data => {
+  if (!roomId || data.room_id !== roomId || !data.message) return;
+  appendChatMessage(data.username || 'Participant', data.message, data.sid === socket.id);
+});
+
 socket.on('room-error', data => {
   console.warn('room-error', data);
   showToast(data.message || 'Room error from server', 'error');
@@ -1111,13 +1127,6 @@ socket.on('caption-history', data => {
   const capEl = document.getElementById('captionHistory');
   if (!capEl || !data || !data.captions) return;
   capEl.innerHTML = '';
-  chatMessages?.replaceChildren();
-  if (data.captions.length === 0 && chatMessages) {
-    const empty = document.createElement('div');
-    empty.className = 'transcription-empty';
-    empty.textContent = 'Sign conversions will appear here.';
-    chatMessages.appendChild(empty);
-  }
   for (const c of data.captions) {
     appendCaption(c.username, c.text, c.confidence, c.created_at, false);
   }
@@ -1139,7 +1148,6 @@ function appendCaption(username, text, confidence, created_at, dedupe = true) {
     return;
   }
   const user = username || 'Participant';
-  appendTranscriptionLine(user, safeText);
   if (capEl) {
     const item = document.createElement('div');
     item.className = 'caption-entry';

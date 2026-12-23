@@ -1255,6 +1255,13 @@ body.in-call .video-grid { display: block; }
     background: rgba(15, 23, 42, .86);
 }
 .remote-fullscreen-btn { position: absolute; right: 24px; bottom: 24px; z-index: 20; }
+.meeting-workspace {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    min-width: 0;
+}
 .video-grid:fullscreen {
     display: block;
     width: 100vw;
@@ -1279,9 +1286,81 @@ body.in-fullscreen #localCameraCard {
     box-shadow: none;
 }
 
+#meetingWorkspace:fullscreen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    min-width: 0;
+    overflow: hidden;
+    background: #02040c;
+}
+#meetingWorkspace:fullscreen:not(.chat-open) #meetingStage {
+    grid-column: 1 / -1;
+}
+#meetingWorkspace:fullscreen.chat-open #meetingStage {
+    grid-column: 1;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    display: block;
+}
+#meetingWorkspace:fullscreen #remotesContainer {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 8px;
+}
+#meetingWorkspace:fullscreen #meetingChat:not([hidden]) {
+    grid-column: 2;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 0;
+}
+#meetingWorkspace:fullscreen #meetingChat .panel-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+#meetingWorkspace:fullscreen #chatMessages {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+}
+body.in-fullscreen #meetingWorkspace:fullscreen #localCameraCard {
+    position: absolute !important;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    right: auto;
+    bottom: auto;
+}
+
 @media (max-width: 720px) {
     .remotes-container { gap: 8px; padding: 8px; height: min(70vh, 760px); min-height: 320px; }
     .remote-fullscreen-btn { right: 16px; bottom: 16px; }
+    #meetingWorkspace:fullscreen {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) minmax(0, 2fr);
+    }
+    #meetingWorkspace:fullscreen.chat-open #meetingStage {
+        grid-column: 1;
+        grid-row: 1;
+    }
+    #meetingWorkspace:fullscreen #meetingChat:not([hidden]) {
+        grid-column: 1;
+        grid-row: 2;
+    }
+    #meetingWorkspace:fullscreen:not(.chat-open) #meetingStage { grid-row: 1 / -1; }
 }
 
 /* Phone layout: keep controls tappable and participant tiles readable. */
