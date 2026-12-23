@@ -397,10 +397,24 @@ function cleanupCall() {
 
 function leaveCurrentCall({ endedForEveryone = false } = {}) {
   if (!roomId) return;
+  const wasFullscreen = !!document.fullscreenElement;
   const payload = { token: authToken, room_id: roomId, room: roomId };
   if (endedForEveryone) socket.emit('end-call', payload);
   else socket.emit('leave-call', payload);
   cleanupCall();
+  finishFullscreenCall(wasFullscreen);
+}
+
+function finishFullscreenCall(wasFullscreen) {
+  if (!wasFullscreen) return;
+  if (document.fullscreenElement) {
+    document.exitFullscreen?.().catch(err => console.warn('Could not exit fullscreen', err));
+  }
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const announcement = new SpeechSynthesisUtterance('The call is over.');
+    window.speechSynthesis.speak(announcement);
+  }
 }
 
 function isHost() {
@@ -1112,7 +1126,9 @@ socket.on('peer-left', data => {
 
 socket.on('call-ended', data => {
   if (roomId && data.room_id === roomId) {
+    const wasFullscreen = !!document.fullscreenElement;
     cleanupCall();
+    finishFullscreenCall(wasFullscreen);
     showToast('Call ended by remote participant.', 'info');
   }
 });
